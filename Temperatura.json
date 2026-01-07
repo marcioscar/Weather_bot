@@ -1,0 +1,366 @@
+{
+  "name": "Temperatura",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -192,
+        -176
+      ],
+      "id": "47ed718d-8324-4fc6-8970-bc8261ae721d",
+      "name": "Telegram Trigger",
+      "webhookId": "081c2346-63f2-4422-a038-e5b8f1772795",
+      "credentials": {
+        "telegramApi": {
+          "id": "pRjgJy5j2ZmOnLXy",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "❌ Cidade não encontrada, use o formato Cidade,UF (ex.:  São Paulo,SP)",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        768,
+        -80
+      ],
+      "id": "d721f02d-8f3d-4b9f-a398-6714846251aa",
+      "name": "cidade não encontrada",
+      "webhookId": "69176f20-0a4d-40e3-9a6f-e61eec4e9a18",
+      "credentials": {
+        "telegramApi": {
+          "id": "pRjgJy5j2ZmOnLXy",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $json.content.parts[0].text }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1280,
+        -368
+      ],
+      "id": "4ddd8a45-224f-43c7-969d-44753744f778",
+      "name": "cidade encontrada",
+      "webhookId": "cf6d9885-2459-4ee0-8e71-3ee2a345d937",
+      "credentials": {
+        "telegramApi": {
+          "id": "pRjgJy5j2ZmOnLXy",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "742172f6-9fea-4e2c-9060-ae0d4a6aeff6",
+              "name": "queue",
+              "value": "={{ $json.message.text.split(',').map(item => item.trim()).join(',') }},br",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        32,
+        -176
+      ],
+      "id": "54d44583-f4ff-4d82-b88c-684947dd52a8",
+      "name": "Editar resposta"
+    },
+    {
+      "parameters": {
+        "url": "https://api.openweathermap.org/data/2.5/weather",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.queue }}"
+            },
+            {
+              "name": "units",
+              "value": "metric"
+            },
+            {
+              "name": "lang",
+              "value": "pt_br"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        256,
+        -176
+      ],
+      "id": "f6d351e5-cf08-497a-bd0b-71bcc7cd6ae3",
+      "name": "Consulta OpenWeather",
+      "alwaysOutputData": false,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gazMbL0mnpGqVNkZ",
+          "name": "Header Auth account"
+        },
+        "httpQueryAuth": {
+          "id": "Np6pu0qA1w7XcNLh",
+          "name": "Query Auth account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "1eb429d0-e25d-487c-b8fb-f43e2e23fec6",
+              "leftValue": "={{ $json.name }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "c853e255-cc1f-4aa3-bb1b-7a6713312aec",
+              "leftValue": "={{ $json.cod }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        480,
+        -176
+      ],
+      "id": "b20a3766-dc2a-4151-9b11-cfea33aacebe",
+      "name": "erro"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "={{ 'Atue como um assistente de meteorologia. O usuário perguntou sobre o tempo (em ou na ) ' + $json.name + '. A temperatura atual é ' + $json.main.temp.round(1) + '°C e o céu está ' + $json.weather[0].description + '. Responda de forma natural, curta e amigável. Responda apenas o texto, sem formatação JSON. pode usar emojis bonitinhos para representar as condições meterologicas' }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        704,
+        -272
+      ],
+      "id": "7221a6bf-150b-476c-828c-4d90b1cc4756",
+      "name": "Message a model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Cv6maBzzQOmctC8d",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "44cadce1-2088-4a09-9f36-1a3a555ac77e",
+              "leftValue": "={{ $json.content.parts[0].text }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1056,
+        -272
+      ],
+      "id": "1c6e3b21-1bca-44b6-8fb9-30416f4f548c",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "=A temperatura em {{ $json.name }} é de: {{ $json.main.temp.round() }}º",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1280,
+        -176
+      ],
+      "id": "d4940f39-84eb-45be-8b88-92d6703dbca1",
+      "name": "cidade encontrada1",
+      "webhookId": "cf6d9885-2459-4ee0-8e71-3ee2a345d937",
+      "credentials": {
+        "telegramApi": {
+          "id": "pRjgJy5j2ZmOnLXy",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Editar resposta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Editar resposta": {
+      "main": [
+        [
+          {
+            "node": "Consulta OpenWeather",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consulta OpenWeather": {
+      "main": [
+        [
+          {
+            "node": "erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "erro": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "cidade não encontrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "cidade encontrada",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "cidade encontrada1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "a8a53b39-0173-4c78-b955-28ac4192c0e1",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f1bae1bbc74be4cce18af0d85ae470668b562cb724f4c627ce82a7d655cf8e4e"
+  },
+  "id": "K4ZdySZTcTKKYZy5",
+  "tags": []
+}
